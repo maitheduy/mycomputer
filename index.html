@@ -1,0 +1,879 @@
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MyComputer · Bản đồ công trình 3D</title>
+<link rel="icon" type="image/webp" href="icon.webp">
+<style>
+:root{color-scheme:dark;--bg:#09111c;--panel:#111e2d;--border:#2a3b4d;--text:#e9f0f7;--muted:#a9bbcf;--mint:#75edcf;--gold:#ffcc8f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif}main{max-width:1500px;margin:auto;padding:26px clamp(12px,4vw,50px)}h1{font-size:clamp(28px,5vw,49px);line-height:1.1;letter-spacing:-.045em;margin:0 0 8px}h2,h3{font-size:16px;margin:0 0 9px}p{margin:8px 0;color:var(--muted)}a{color:var(--mint)}.toolbar,.legend{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:16px 0 8px}.legend{padding:0 13px 10px;margin:0;font-size:13px;color:var(--muted)}.legend strong{color:var(--mint)}.legend em{color:var(--gold);font-style:normal}input,select,button{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:8px 10px}input{min-width:210px;flex:1}button{cursor:pointer}button:hover,:focus-visible{outline:1px solid var(--mint);outline-offset:1px}button:disabled{opacity:.55;cursor:default}.primary{background:var(--mint);color:#102922;font-weight:750}.layout{display:grid;grid-template-columns:minmax(0,1fr) 16px minmax(0,var(--detail-width,clamp(265px,28%,325px)))}.stage,aside{background:var(--panel);border:1px solid var(--border);border-radius:14px;overflow:hidden}canvas{width:100%;height:clamp(375px,65vh,770px);display:block;background:radial-gradient(ellipse at center,#1a3344,#090f1a 76%);cursor:grab;touch-action:none}canvas:active{cursor:grabbing}.hint{padding:8px 13px;font-size:13px}aside{padding:14px}#details{margin:0 0 16px;overflow-wrap:anywhere}#neighbors,#papers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%, 280px),1fr));gap:8px}.works{margin-top:18px;padding:14px;background:var(--panel);border:1px solid var(--border);border-radius:14px}#neighbors{
+  grid-template-columns:minmax(0,1fr);
+  grid-auto-rows:3.25rem;
+  max-height:var(--related-height,calc(13rem + 24px));
+  overflow-y:auto;
+  overscroll-behavior-y:contain;
+  scrollbar-gutter:stable;
+  padding-inline-end:4px;
+}
+#neighbors button{min-width:0;padding:4px 8px}
+#neighbors button span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.summary-splitter{display:grid;place-items:center;height:24px;cursor:row-resize;touch-action:none}
+.summary-splitter::before{content:"";width:44px;height:4px;border-radius:8px;background:var(--muted)}
+.summary-splitter:hover::before,.summary-splitter:focus-visible::before{background:var(--mint)}#papers button,#neighbors button{text-align:left;font-size:13px}button[aria-pressed="true"]{border-color:var(--mint)}#papers button[aria-pressed="true"]{background:#a6192e;border-color:#ffb4bb;color:#fff}#message:empty{display:none}#count{color:var(--text)}details{margin-top:10px;color:var(--muted)}summary{cursor:pointer}#splitter{display:grid;place-items:center;cursor:col-resize;touch-action:none;min-height:44px}
+#splitter::before{content:"";width:4px;height:44px;border-radius:8px;background:var(--muted);opacity:.65}
+#splitter:hover::before,#splitter:focus-visible::before{background:var(--mint);opacity:1}
+@media(max-width:760px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+  #splitter{cursor:row-resize;min-height:24px}
+  #splitter::before{width:44px;height:4px}
+  #graph{height:var(--map-height,clamp(375px,65vh,770px))}
+}
+.abstract {
+  line-height: 1.5;
+  block-size: var(--summary-height,6em);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  padding-inline-end: .5em;
+  overflow-wrap: anywhere;
+}
+.abstract:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+#link-editor{width:min(540px,calc(100% - 24px));max-height:90vh;overflow:auto;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:14px;padding:20px}
+#link-editor::backdrop{background:#06101bd9}
+#link-editor label{display:grid;gap:4px;margin-block:12px}
+#link-editor label[hidden]{display:none}
+#link-editor input,#link-editor select{width:100%;min-width:0}
+</style>
+</head>
+<body><main>
+<header><h1>MyComputer · Bản đồ công trình 3D</h1><p>Danh mục công trình tháng 12/2026</p></header>
+<div class="toolbar">
+<input id="find" type="search" aria-label="Tìm trong bản đồ" placeholder="Tìm nhan đề, từ khóa hoặc DOI…">
+<select id="scope" aria-label="Phạm vi tư liệu"><option value="papers">Bài báo, preprint và báo cáo</option><option value="publication">Mọi ấn phẩm</option><option value="all" selected>Mọi bản ghi</option></select>
+<select id="topic" aria-label="Chủ đề"><option value="">Mọi chủ đề</option></select>
+<select id="platform" aria-label="Nền tảng"><option value="">Mọi nguồn</option></select>
+<select id="mode" aria-label="Loại liên kết"><option value="both">Mọi liên kết</option><option value="official">Chỉ quan hệ khai báo</option><option value="similar">Chỉ gần chủ đề</option></select>
+<button id="add-work" class="primary">Thêm công trình</button>
+<button id="edit-links">Thay đổi và cập nhật liên kết</button>
+<button id="pan" type="button" aria-pressed="false">Di chuyển bản đồ</button>
+<button id="reset">Đặt lại góc nhìn</button><button id="shuffle-labels" type="button" aria-label="Đổi công trình hiển thị" title="Đổi 3 công trình hiển thị">↻</button><button id="export">Xuất CSV</button>
+</div>
+<p id="count" role="status"></p>
+<div class="layout">
+<section class="stage" aria-label="Bản đồ công trình">
+<canvas id="graph" aria-label="Đồ thị 3D tương tác. Có thể chọn công trình bằng danh sách ở cuối trang."></canvas>
+<div class="hint">Kéo để xoay · Bật Di chuyển bản đồ hoặc giữ Shift rồi kéo để dời cả cụm · Cuộn để thu phóng</div>
+<div class="legend"><span><strong>━━</strong> Quan hệ khai báo</span><span><em>┄┄</em> Gần chủ đề</span></div>
+</section>
+<div id="splitter" role="separator" tabindex="0" aria-label="Điều chỉnh kích thước bản đồ và khung chi tiết" aria-controls="graph selected-paper" aria-orientation="vertical" aria-valuemin="25" aria-valuemax="70" aria-valuenow="28"></div>
+<aside id="selected-paper"><h2>Công trình đang chọn</h2><div id="details"></div></aside>
+</div>
+<p id="message" role="status"></p>
+<details><summary>Cách sử dụng</summary><p>Bấm Thêm công trình để bắt đầu. Chọn một nút để xem chi tiết hoặc nối mũi tên đến công trình khác. Danh mục và PDF đã chọn được lưu trong trình duyệt này. Đường dẫn Mac được lưu để tra cứu. Chọn tệp PDF nếu muốn tải lại từ bản đồ. Dùng Xuất CSV để chia sẻ thông tin công trình.</p></details>
+<section class="works" aria-labelledby="works-title">
+<h2 id="works-title">Công trình trên bản đồ</h2>
+<p id="catalogue-count" role="status"></p>
+<div id="papers"></div>
+</section>
+</main>
+<dialog id="link-editor" aria-labelledby="link-heading">
+<form id="link-form">
+<h2 id="link-heading">Thay đổi và cập nhật liên kết</h2>
+<div id="link-options"><p><strong>Công trình đang chọn</strong><br><span id="link-anchor-title"></span></p>
+<p id="link-anchor-doi"></p>
+<label>Chiều mũi tên<select id="link-direction">
+<option value="out">Công trình đang chọn → Công trình kế tiếp</option>
+<option value="in">Công trình trước đó → Công trình đang chọn</option>
+</select></label>
+<label>Liên kết cần chỉnh<select id="link-existing"></select></label></div>
+<label><span id="link-title-label">Nhan đề công trình kế tiếp</span><input id="link-title" maxlength="400" placeholder="Có thể dùng nhan đề có sẵn trong danh mục"></label>
+<label><span id="link-doi-label">DOI hoặc liên kết DOI của công trình kế tiếp</span><input id="link-doi" placeholder="10.5281/zenodo.… hoặc https://doi.org/…" maxlength="500"></label>
+<label>Đường dẫn tệp trên máy <input id="link-path" maxlength="2000" placeholder="/Users/…/Cong-trinh.pdf"></label>
+<label>Chọn tệp PDF để mở trong bản đồ <input id="link-file" type="file" accept=".pdf,application/pdf"></label>
+<p>Có thể nhập DOI, đường dẫn trên máy, hoặc chọn tệp PDF. Tệp đã chọn được lưu trong trình duyệt này.</p>
+<label>Chủ đề<select id="link-topic" required></select></label>
+<label id="new-topic-label" hidden>Tên chủ đề mới<input id="link-new-topic" maxlength="80"></label>
+<p id="link-error" role="status"></p>
+<div class="toolbar"><button class="primary" type="submit" id="link-submit">Lưu liên kết</button><button type="button" id="link-cancel">Hủy</button></div>
+</form>
+</dialog>
+<script type="application/json" id="snapshot">{"date":"Tháng 12/2026","records":[]}</script>
+<script type="application/json" id="external">[]</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const canvas = $("graph"), ctx = canvas.getContext("2d");
+const snapshot = JSON.parse($("snapshot").textContent);
+const external = JSON.parse($("external").textContent);
+const topics = [
+  ["Thơ", "#f4a7cc", /\b(luc bat|tho ca|tho hoa|tho nom|thi ca|poetry|poem|poems|tap tho|thien tho|dao thuat)\b/],
+  ["Fractal", "#75edcf", /\b(fractal\w*|r-?ifs\w*|iterated function system|self.similar|tu dong dang|hausdorff|hinh hoc phan hinh|lat nen)\b/],
+  ["Policy / Chính sách", "#ffcc8f", /\b(policy|governance|public policy|chinh sach|quan tri|the che|quoc gia|regulation)\b/],
+  ["Giáo dục", "#b6a9ff", /\b(giao duc|giang day|day hoc|su pham|pedagog\w*|teaching|curriculum|phuong phap duymt|bai giang|giao trinh|academic learning time)\b/],
+  ["AI & Công nghệ", "#82beff", /\b(ai|llm|rag|machine learning|deep learning|tri tue nhan tao|mang no-ron|web app|macos|iphone|chatgpt|prompt|phan mem|neural network)\b/],
+  ["Triết học & Văn minh", "#efac82", /\b(triet hoc|philosoph\w*|dao toan hoc|mathematical dao|van minh|civiliz\w*|civilimology|the gioi quan)\b/],
+  ["Toán học", "#98da8c", /\b(toan|mathemat\w*|fractal\w*|ifs|self.similar|hinh hoc|dai so|giai tich|logic|xac suat|thong ke|topology|lean 4|mathlib|dinh ly|probabilit\w*|matrices)\b/],
+  ["Vật lý & Khoa học", "#d7ce8a", /\b(vat ly|physics|quantum|luong tu|co hoc|thien van|astronom\w*)\b/],
+  ["Khác", "#a6bbd2", null]
+];
+const topicColors = new Map(topics.map(([name,color])=>[name,color]));
+function classify(p) {
+  const title = fold(p.title);
+  const tags = fold(p.tags.join(" "));
+  const summary = fold(p.description).slice(0,1500);
+  const matches = topics.filter(([, , pattern])=>pattern).map(([name,,pattern]) =>
+    [name, (pattern.test(title)?5:0)+(pattern.test(tags)?4:0)+(pattern.test(summary)?1:0)]
+  ).filter(([,score])=>score>=4).sort((a,b)=>b[1]-a[1]);
+  return matches.length ? matches.map(([name])=>name) : ["Khác"];
+}
+const researchGateSources = new Set([
+  "ResearchGate", "Academia.edu", "Griffith Research Online", "Handle", "Springer",
+  "Springer Proceedings", "TU Graz", "arXiv", "ĐH Greifswald"
+]);
+function sourceGroup({name}) {
+  return researchGateSources.has(name) ? "ResearchGate" : name;
+}
+function sourcesFor(p) {
+  return p.sources ?? [{name:"Zenodo", url:"https://zenodo.org/records/"+p.id}];
+}
+function fillOptions(id, names, label) {
+  const select=$(id), previous=select.value;
+  select.replaceChildren(new Option(label,""), ...names.map(name=>new Option(name,name)));
+  if(names.includes(previous)) select.value=previous;
+}
+const typeLabels = {preprint:"Preprint",article:"Bài báo",report:"Báo cáo",conferencepaper:"Bài hội nghị",
+ thesis:"Luận án",book:"Sách",section:"Chương sách",publication:"Ấn phẩm",lesson:"Bài giảng",presentation:"Trình chiếu",
+ software:"Phần mềm",image:"Hình ảnh",video:"Video",dataset:"Dữ liệu",other:"Khác"};
+const paperTypes = new Set(["preprint","article","report","conferencepaper","workingpaper","technicalnote","journalarticle","thesis"]);
+const stop = new Set("của và là các một những cho trong trên với được từ về khi theo này để như có không một cách làm đó hơn chúng tôi người vào qua tại giữa bằng đến chỉ rất nhiều cũng mình bạn còn sự việc phần bài công nghiên cứu tác giả duymt doi zenodo the and for this that with from into are was were has have can not which how our your their study paper research publication all also".split(" "));
+let records = [], shown = [], edges = [], network = [], points = [], chosen = null, catalogueDate = "";
+let yaw=.28, pitch=.16, zoom=1, panX=0, panY=0, extent=1, drag;
+let panMode=false;
+let sampledLabels=new Set();
+const labelHistoryKey="mycomputer-map-label-sample";
+function fold(s) { return String(s ?? "").toLowerCase().normalize("NFD").replace(/\p{M}/gu,"").replaceAll("đ","d"); }
+const linkStorageKey="mycomputer-map-links-v1";
+const savedLinks=loadLinks();
+let recordAliases=new Map();
+function linkTarget(link,aliases=recordAliases){
+  return link.target??aliases.get(identifierKey(link.doi));
+}
+function loadLinks(){
+  try {
+    const saved=JSON.parse(localStorage.getItem(linkStorageKey));
+    if(Array.isArray(saved?.works)&&Array.isArray(saved?.links))return saved;
+  }catch{}
+  return {works:[],links:[]};
+}
+function normalizeDoi(value){
+  let doi=value.trim().replace(/^doi:\s*/i,"");
+  if(/^https?:\/\//i.test(doi)){
+    const url=new URL(doi);
+    if(!["doi.org","dx.doi.org"].includes(url.hostname.toLowerCase())) throw Error("Hãy nhập DOI hoặc đường dẫn doi.org.");
+    doi=decodeURIComponent(url.pathname.slice(1));
+  }
+  if(!/^10\.\d{4,9}\/[^\s]+$/i.test(doi))throw Error("DOI cần có dạng 10.xxxx/…");
+  return doi;
+}
+function doiUrl(doi){
+  return "https://doi.org/"+doi.split("/").map(encodeURIComponent).join("/");
+}
+function topicNames(){
+  return [...new Set([...topics.map(([name])=>name),...savedLinks.works.map(p=>p.topic)])];
+}
+function setRecords(items,date,selectedConcept) {
+  const dedup = new Map();
+  const aliases = new Map();
+  for (const p of items) {
+    for (const token of [p.id,p.concept,p.doi,p.conceptDoi].map(identifierKey).filter(Boolean)) aliases.set(token,p.concept);
+    const old = dedup.get(p.concept);
+    if (!old || p.versionDate>old.versionDate || (p.versionDate===old.versionDate && Number(p.id)>Number(old.id))) dedup.set(p.concept,p);
+  }
+  for (const p of external) {
+    const identifiers = [p.doi,...p.sources.map(source=>source.url)].map(identifierKey).filter(Boolean);
+    const match = identifiers.map(key=>aliases.get(key)).find(Boolean)
+      ?? [...dedup.values()].find(item=>fold(item.title)===fold(p.title))?.concept;
+    if (match) {
+      const item=dedup.get(match);
+      dedup.set(match,{...item,sources:[...sourcesFor(item),...p.sources]});
+    } else {
+      dedup.set(p.concept,p);
+    }
+    for(const key of identifiers) aliases.set(key,match ?? p.concept);
+  }
+  for(const work of savedLinks.works){
+    const key=identifierKey(work.doi);
+    const concept=work.concept??aliases.get(key)??"doi:"+work.doi.toLowerCase();
+    const original=dedup.get(concept);
+    const item=original??{
+      id:encodeURIComponent(concept),concept,doi:work.doi,title:work.doi,date:"",
+      authors:[],tags:[],description:"",kind:"publication",type:"article",refs:[],
+      sources:work.doi?[{name:"DOI",url:doiUrl(work.doi)}]:[]
+    };
+    dedup.set(concept,{...item,title:work.title||item.title,manualTopic:work.topic,
+      localPath:work.localPath,fileKey:work.fileKey,fileName:work.fileName});
+    if(key)aliases.set(key,concept);
+  }
+  records = [...dedup.values()].map(p=>({...p, topics:p.manualTopic?[p.manualTopic]:classify(p)})).sort((a,b)=>b.date.localeCompare(a.date) || a.title.localeCompare(b.title,"vi"));
+  fillOptions("topic",topicNames(),"Mọi chủ đề");
+  for(const option of [...$("topic").options].slice(1)){
+    option.textContent += " ("+records.filter(p=>p.topics.includes(option.value)).length+")";
+  }
+  fillOptions("platform",[...new Set(records.flatMap(p=>sourcesFor(p).map(sourceGroup)))].sort(),"Mọi nguồn");
+  recordAliases = aliases;
+  catalogueDate = date;
+  chosen = records.find(p=>p.concept===selectedConcept)??null;
+  network = buildNetwork(records,aliases);
+  filter();
+}
+function identifierKey(value) {
+  const s=String(value ?? "").toLowerCase().trim();
+  return s.match(/^(?:https?:\/\/(?:www\.)?zenodo\.org\/(?:records?|api\/records)\/|(?:https?:\/\/doi\.org\/|doi:\s*)?10\.5281\/zenodo\.)(\d+)(?:[/?#].*)?$/)?.[1]
+    ?? s.replace(/^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)/,"");
+}
+const stopFold = new Set([...stop].map(fold));
+function vector(p) {
+  const scores = new Map();
+  for (const [text,weight] of [[p.title,4],[p.tags.join(" "),3],[p.description.slice(0,4500),.52]]) {
+    const counts = new Map();
+    for (const word of fold(text).match(/[\p{L}\p{N}]+/gu) ?? []) {
+      if (word.length < 2 || stopFold.has(word) || /^\d+$/.test(word)) continue;
+      counts.set(word, (counts.get(word) ?? 0)+1);
+    }
+    for (const [word,count] of counts) scores.set(word,(scores.get(word) ?? 0)+weight*(1+Math.log(count)));
+  }
+  return scores;
+}
+function pair(a,b) { return a.concept < b.concept ? a.concept+"|"+b.concept : b.concept+"|"+a.concept; }
+function buildNetwork(items,aliases) {
+  const byConcept = new Map(items.map(p=>[p.concept,p]));
+  const linked = new Map();
+  for (const a of items) for (const ref of a.refs) {
+    const b=byConcept.get(aliases.get(identifierKey(ref.identifier)));
+    if (!b || a===b || /version$|identical/i.test(ref.relation ?? "")) continue;
+    const key=pair(a,b), edge=linked.get(key) ?? {a,b,kind:"official",relations:new Set()};
+    edge.relations.add(`${a.id} → ${b.id}: ${ref.relation || "related"}`);
+    linked.set(key,edge);
+  }
+  const manualPairs=new Set();
+  const manual=[];
+  for(const link of savedLinks.links){
+    const a=byConcept.get(link.parent);
+    const b=byConcept.get(linkTarget(link,aliases));
+    if(!a||!b||a===b)continue;
+    manualPairs.add(pair(a,b));
+    const original=linked.get(pair(a,b));
+    const relations=new Set(original?.a===a?[...original.relations]:[]);
+    relations.add(`${a.title} → ${b.title} · liên kết tự tạo`);
+    if(original?.a===a)linked.delete(pair(a,b));
+    manual.push({a,b,kind:"official",relations});
+  }
+  const vectors = items.map(vector), df = new Map();
+  for (const v of vectors) for (const word of v.keys()) df.set(word,(df.get(word) ?? 0)+1);
+  const norms = vectors.map(v => {
+    let squared = 0;
+    for (const [word,weight] of v) {
+      const w=weight*(1+Math.log((items.length+1)/(df.get(word)+1)));
+      v.set(word,w); squared+=w*w;
+    }
+    return Math.sqrt(squared);
+  });
+  const candidates = items.map(()=>[]);
+  for (let i=0;i<items.length;i++) for(let j=i+1;j<items.length;j++) {
+    const a=items[i], b=items[j], key=pair(a,b);
+    if (linked.has(key) || manualPairs.has(key) || !norms[i] || !norms[j]) continue;
+    const common=[];
+    let dot=0;
+    for (const [word,w] of vectors[i]) {
+      const strength=w*(vectors[j].get(word) ?? 0);
+      if (strength) { dot+=strength; common.push([word,strength]); }
+    }
+    const score=dot/(norms[i]*norms[j]);
+    if (score<.14 || common.length<2) continue;
+    const terms=common.sort((x,y)=>y[1]-x[1]).slice(0,5).map(x=>x[0]);
+    const edge={a,b,score,terms,kind:"similar"};
+    candidates[i].push(edge);candidates[j].push(edge);
+  }
+  const similar=new Map();
+  for (const c of candidates) for (const e of c.sort((a,b)=>b.score-a.score).slice(0,3)) similar.set(pair(e.a,e.b),e);
+  return [...linked.values(),...manual,...similar.values()];
+}
+function filter() {
+  const topic=$("topic").value, platform=$("platform").value;
+  const scope=$("scope").value, mode=$("mode").value, words=fold($("find").value).trim().split(/\s+/).filter(Boolean);
+  shown=records.filter(p=>{
+    if (scope==="papers" && !(p.kind==="publication" && paperTypes.has(p.type))) return false;
+    if (scope==="publication" && p.kind!=="publication") return false;
+    if(topic && !p.topics.includes(topic)) return false;
+    if(platform && !sourcesFor(p).some(source=>sourceGroup(source)===platform)) return false;
+    if (!words.length) return true;
+    const corpus=fold([p.title,p.doi,p.id,...p.authors,...p.topics,...p.tags,...sourcesFor(p).flatMap(source=>[source.name,sourceGroup(source)])].join(" "));
+    return words.every(word=>corpus.includes(word));
+  });
+  updateLabelSample();
+  $("shuffle-labels").disabled=!shown.length;
+  const visible=new Set(shown);
+  edges=network.filter(e=>visible.has(e.a)&&visible.has(e.b)&&(mode==="both"||e.kind===mode));
+  if(!visible.has(chosen)) chosen=null;
+  const official=edges.filter(e=>e.kind==="official").length;
+  $("count").textContent=`${shown.length}/${records.length} công trình · ${official} quan hệ khai báo · ${edges.length-official} liên kết gần chủ đề`;
+  $("export").disabled=!shown.length;
+  layout();
+  details();
+  draw();
+}
+function layout() {
+  const n=shown.length;
+  shown.forEach((p,i)=>{
+    const z=1-2*(i+.5)/n, angle=i*2.399963, ring=Math.sqrt(1-z*z);
+    p.pos=[Math.cos(angle)*ring,z,Math.sin(angle)*ring].map(v=>v*90);
+    p.force=[0,0,0];
+  });
+  for(let step=0;step<Math.min(105,Math.max(28,19000/(n||1)));step++){
+    for(const p of shown) for(let k=0;k<3;k++) p.force[k]=-.023*p.pos[k];
+    for(let i=0;i<n;i++) for(let j=i+1;j<n;j++){
+      const a=shown[i],b=shown[j],x=a.pos[0]-b.pos[0],y=a.pos[1]-b.pos[1],z=a.pos[2]-b.pos[2];
+      const f=1900/(x*x+y*y+z*z+1)**1.5;
+      a.force[0]+=x*f; a.force[1]+=y*f; a.force[2]+=z*f;
+      b.force[0]-=x*f; b.force[1]-=y*f; b.force[2]-=z*f;
+    }
+    for(const {a,b,kind} of edges){
+      const delta=b.pos.map((v,k)=>v-a.pos[k]), norm=Math.hypot(...delta)+.1;
+      const f=(kind==="official" ? .07 : .035)*(norm-32)/norm;
+      delta.forEach((v,k)=>{a.force[k]+=v*f;b.force[k]-=v*f});
+    }
+    for(const p of shown) for(let k=0;k<3;k++) p.pos[k]+=Math.max(-8,Math.min(8,p.force[k]))*(1-step/135);
+  }
+  extent=Math.max(24,...shown.map(p=>Math.hypot(...p.pos)));
+}
+function highlightedPapers(relatedEdges){
+  const papers=new Set([chosen]);
+  for(const {a,b} of relatedEdges) papers.add(a===chosen?b:a);
+  return papers;
+}
+function selectedEdges(){
+  return chosen ? edges.filter(e=>e.a===chosen||e.b===chosen) : [];
+}
+function sampleLabelPapers(papers,previous){
+  const fresh=papers.filter(p=>!previous.has(p.concept));
+  const seen=papers.filter(p=>previous.has(p.concept));
+  const selected=new Set();
+  for(const pool of [fresh,seen]){
+    while(pool.length&&selected.size<3){
+      const index=Math.floor(Math.random()*pool.length);
+      selected.add(pool.splice(index,1)[0]);
+    }
+  }
+  return selected;
+}
+function updateLabelSample(){
+  const previous=new Set([...sampledLabels].map(p=>p.concept));
+  if(!previous.size){
+    try{
+      const saved=JSON.parse(localStorage.getItem(labelHistoryKey));
+      if(Array.isArray(saved))for(const concept of saved)previous.add(concept);
+    }catch{}
+  }
+  sampledLabels=sampleLabelPapers(shown,previous);
+  if(sampledLabels.size){
+    try{
+      localStorage.setItem(labelHistoryKey,JSON.stringify([...sampledLabels].map(p=>p.concept)));
+    }catch{}
+  }
+}
+function labelLines(title,maxWidth,maxLines){
+  const lines=[];
+  let remaining=title.trim();
+  while(remaining&&lines.length<maxLines){
+    let end=remaining.length;
+    const lastLine=lines.length===maxLines-1;
+    while(end>1&&ctx.measureText(remaining.slice(0,end)+(lastLine&&end<remaining.length?"…":"")).width>maxWidth)end--;
+    if(end<remaining.length&&!lastLine){
+      const space=remaining.lastIndexOf(" ",end);
+      if(space>0)end=space;
+    }
+    lines.push(remaining.slice(0,end).trimEnd()+(lastLine&&end<remaining.length?"…":""));
+    remaining=remaining.slice(end).trimStart();
+  }
+  return lines;
+}
+function drawLabels(lookup,width,height){
+  const selected=chosen?[chosen]:sampledLabels;
+  const placed=[];
+  ctx.save();
+  ctx.font="12px system-ui, sans-serif";
+  ctx.textBaseline="top";
+  for(const paper of selected){
+    const point=lookup.get(paper);
+    if(!point||point.x<0||point.x>width||point.y<0||point.y>height)continue;
+    const lines=labelLines(paper.title,Math.min(chosen?360:205,Math.max(24,width-20)),chosen?6:2);
+    if(!lines.length)continue;
+    const w=Math.ceil(Math.max(...lines.map(line=>ctx.measureText(line).width)))+10;
+    const h=lines.length*16+6;
+    const {x,y}=point;
+    const gap=drawnNodeRadius(point)+5;
+    const candidates=[
+      [x+gap,y-h/2],[x-gap-w,y-h/2],[x-w/2,y+gap],[x-w/2,y-gap-h]
+    ].map(([left,top])=>({
+      x:Math.max(2,Math.min(width-w-2,left)),
+      y:Math.max(2,Math.min(height-h-2,top))
+    }));
+    const position=candidates.find(box=>placed.every(other=>
+      box.x+w+3<other.x||other.x+other.w+3<box.x||
+      box.y+h+3<other.y||other.y+other.h+3<box.y
+    ))??candidates[0];
+    placed.push({...position,w,h});
+    ctx.fillStyle=chosen?"#163b40":"#091521ed";
+    ctx.fillRect(position.x,position.y,w,h);
+    ctx.fillStyle="#f2f7fb";
+    lines.forEach((line,i)=>ctx.fillText(line,position.x+5,position.y+3+i*16));
+  }
+  ctx.restore();
+}
+function highlightedNode(paper){
+  return paper===chosen||(!chosen&&sampledLabels.has(paper));
+}
+function drawnNodeRadius(point){
+  if(point.p===chosen)return Math.max(10,point.r*1.65);
+  if(highlightedNode(point.p))return Math.max(7,point.r*1.2);
+  return point.r;
+}
+function draw() {
+  const w=canvas.clientWidth,h=canvas.clientHeight,dpr=devicePixelRatio||1;
+  if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
+    canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+  }
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,w,h);
+  const sy=Math.sin(yaw),cy=Math.cos(yaw),sp=Math.sin(pitch),cp=Math.cos(pitch);
+  const scale=Math.min(w,h)*.36/extent*zoom;
+  points=shown.map(p=>{
+    const [x,y,z]=p.pos,depth=z*cy-x*sy,d=y*sp+depth*cp, f=1/(1-d/(3*extent));
+    return {p,x:w/2+panX+(x*cy+z*sy)*scale*f,y:h/2+panY+(y*cp-depth*sp)*scale*f,z:d,r:5.5*f};
+  }).sort((a,b)=>a.z-b.z);
+  const lookup=new Map(points.map(p=>[p.p,p]));
+  const highlighted=highlightedPapers(selectedEdges());
+  for(const e of edges){
+    const a=lookup.get(e.a),b=lookup.get(e.b),selected=e.a===chosen||e.b===chosen;
+    ctx.globalAlpha=selected?1:(chosen ? .13 : .44);
+    ctx.strokeStyle=e.kind==="official"?"#75edcf":"#ffcc8f";
+    ctx.lineWidth=selected?2:1;
+    ctx.setLineDash(e.kind==="official"?[]:[4,5]);
+    const dx=b.x-a.x, dy=b.y-a.y, distance=Math.hypot(dx,dy);
+    if(distance<=a.r+b.r+5) continue;
+    const ux=dx/distance, uy=dy/distance;
+    const tipX=b.x-ux*(b.r+2), tipY=b.y-uy*(b.r+2);
+    ctx.beginPath();ctx.moveTo(a.x+ux*a.r,a.y+uy*a.r);ctx.lineTo(tipX,tipY);ctx.stroke();
+    if(e.kind==="official"){
+      const size=selected?8:6;
+      ctx.beginPath();
+      ctx.moveTo(tipX-ux*size+uy*size*.55,tipY-uy*size-ux*size*.55);
+      ctx.lineTo(tipX,tipY);
+      ctx.lineTo(tipX-ux*size-uy*size*.55,tipY-uy*size+ux*size*.55);
+      ctx.stroke();
+    }
+  }
+  ctx.setLineDash([]);ctx.lineWidth=1.5;
+  const regularPoints=points.filter(point=>!highlightedNode(point.p));
+  const markedPoints=points.filter(point=>highlightedNode(point.p));
+  points=[...regularPoints,...markedPoints];
+  for(const p of points){
+    const active=p.p===chosen;
+    const marked=highlightedNode(p.p);
+    ctx.globalAlpha=!chosen||highlighted.has(p.p)?1:.22;
+    ctx.fillStyle=marked?"#a6192e":(topicColors.get(p.p.topics[0])??"#f0bc73");
+    ctx.beginPath();ctx.arc(p.x,p.y,drawnNodeRadius(p),0,Math.PI*2);ctx.fill();
+    if(marked){
+      ctx.strokeStyle=active?"#fff":"#ff8293";
+      ctx.lineWidth=active?2.5:1.5;
+      ctx.stroke();
+    }
+  }
+  ctx.globalAlpha=1;
+  drawLabels(lookup,w,h);
+}
+function kind(p){return typeLabels[p.type]??p.type}
+function button(text,p){
+  const b=document.createElement("button");b.textContent=text;b.dataset.id=p.id;
+  b.setAttribute("aria-pressed",String(p===chosen));
+  b.onclick=()=>selectPaper(p);
+  return b;
+}
+function selectPaper(p){
+  const keyboard=document.activeElement?.dataset?.id;
+  chosen=p;details();draw();
+  if(keyboard) $("papers").querySelector('[data-id="'+keyboard+'"]')?.focus({preventScroll:true});
+}
+let summaryShift=0;
+function summaryDivider(summary,neighbors){
+  const handle=document.createElement("div");
+  handle.className="summary-splitter";
+  handle.tabIndex=0;
+  handle.setAttribute("role","separator");
+  handle.setAttribute("aria-orientation","horizontal");
+  handle.setAttribute("aria-label","Chỉnh chiều cao tóm tắt và công trình liên quan");
+  handle.setAttribute("aria-controls","paper-summary neighbors");
+  const resize=shift=>{
+    const min=-48,max=150;
+    summaryShift=Math.round(Math.max(min,Math.min(max,shift)));
+    summary.style.setProperty("--summary-height",`calc(6em + ${summaryShift}px)`);
+    neighbors.style.setProperty("--related-height",`calc(13rem + ${24-summaryShift}px)`);
+    handle.setAttribute("aria-valuemin",String(min));
+    handle.setAttribute("aria-valuemax",String(max));
+    handle.setAttribute("aria-valuenow",String(summaryShift));
+    handle.setAttribute("aria-valuetext",`Điều chỉnh ${summaryShift} px`);
+  };
+  let drag;
+  handle.onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0)return;
+    handle.focus({preventScroll:true});
+    drag={id:e.pointerId,y:e.clientY,shift:summaryShift};
+    handle.setPointerCapture(e.pointerId);
+  };
+  handle.onpointermove=e=>{
+    if(drag?.id===e.pointerId)resize(drag.shift+e.clientY-drag.y);
+  };
+  handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=()=>drag=null;
+  handle.onkeydown=e=>{
+    if(e.key!=="ArrowUp"&&e.key!=="ArrowDown")return;
+    e.preventDefault();
+    resize(summaryShift+(e.key==="ArrowDown"?16:-16));
+  };
+  resize(summaryShift);
+  return handle;
+}
+function details(){
+  const box=$("details");box.replaceChildren();
+  const relatedEdges=selectedEdges();
+  if(chosen){
+    const title=document.createElement("strong");title.textContent=chosen.title;
+    const meta=document.createElement("p");meta.textContent=[kind(chosen),chosen.date,chosen.doi,chosen.authors.join(", ")].filter(Boolean).join(" · ");
+    const tags=document.createElement("p");tags.textContent=chosen.topics.join(" · ");
+    const links=document.createElement("div");links.className="toolbar";
+    for(const source of sourcesFor(chosen)){
+      const a=document.createElement("a");a.href=source.url;a.target="_blank";a.rel="noopener";
+      a.textContent=source.name+" ↗";links.append(a);
+    }
+    const neighbors=document.createElement("div");neighbors.id="neighbors";
+    neighbors.tabIndex=0;
+    neighbors.setAttribute("role","region");
+    neighbors.setAttribute("aria-label","Công trình liên quan");
+    for(const e of relatedEdges){
+      const p=e.a===chosen?e.b:e.a;
+      const note=e.kind==="official"?[...e.relations].join("; "):`Gần chủ đề · cosine ${e.score.toFixed(2)} · ${e.terms.join(", ")}`;
+      const label=note+" — "+p.title;
+      const item=button(label,p);
+      const text=document.createElement("span");
+      text.textContent=label;
+      item.title=label;
+      item.replaceChildren(text);
+      neighbors.append(item);
+    }
+    const summary=document.createElement("p");
+    summary.className="abstract";
+    summary.id="paper-summary";
+    summary.tabIndex=0;
+    summary.setAttribute("role","region");
+    summary.setAttribute("aria-label","Tóm tắt công trình");
+    summary.textContent=chosen.description || "Chưa có tóm tắt.";
+    const heading=document.createElement("h3");
+    heading.textContent=`Công trình liên quan (${relatedEdges.length})`;
+    if(!relatedEdges.length){
+      const empty=document.createElement("span");
+      empty.textContent="Chưa có công trình liên quan trong chế độ xem này.";
+      neighbors.append(empty);
+    }
+    if(chosen.localPath){
+      const path=document.createElement("p");
+      path.textContent=chosen.localPath;
+      links.append(path);
+    }
+    if(chosen.fileKey){
+      const open=document.createElement("button");
+      open.type="button";
+      open.textContent="Tải PDF đã lưu · "+chosen.fileName;
+      open.onclick=()=>openLocalDocument(chosen);
+      links.append(open);
+    }
+    box.append(title,meta,tags,links,summary,summaryDivider(summary,neighbors),heading,neighbors);
+  } else {
+    box.textContent=shown.length?"Chọn một nút hoặc một công trình trong danh sách.":records.length?"Không có công trình khớp bộ lọc.":"Danh mục đang trống. Bấm Thêm công trình để bắt đầu.";
+  }
+  const highlighted=highlightedPapers(relatedEdges);
+  const listed=chosen?shown.filter(p=>highlighted.has(p)):shown;
+  $("catalogue-count").textContent=`Đang hiện ${listed.length}/${records.length} công trình · ${catalogueDate}`;
+  $("papers").replaceChildren(...listed.map(p=>button((p.date.slice(0,4)||"—")+" · "+p.title,p)));
+}
+function localDocument(operation, key, file){
+  return new Promise((resolve,reject)=>{
+    const request=indexedDB.open("mycomputer-documents-v1",1);
+    request.onupgradeneeded=()=>request.result.createObjectStore("pdf");
+    request.onerror=()=>reject(request.error);
+    request.onsuccess=()=>{
+      const db=request.result;
+      const tx=db.transaction("pdf",operation==="put"?"readwrite":"readonly");
+      const store=tx.objectStore("pdf");
+      const item=operation==="put"?store.put(file,key):store.get(key);
+      tx.oncomplete=()=>{db.close();resolve(item.result)};
+      tx.onabort=()=>{db.close();reject(tx.error)};
+    };
+  });
+}
+async function openLocalDocument(paper){
+  const status=$("message");
+  try{
+    const file=await localDocument("get",paper.fileKey);
+    if(!file)throw Error("Chưa có bản PDF trong trình duyệt này. Hãy chọn lại tệp từ máy.");
+    const url=URL.createObjectURL(new Blob([file],{type:"application/pdf"}));
+    const link=document.createElement("a");
+    link.href=url;
+    link.download=paper.fileName;
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    status.textContent="";
+  }catch(error){status.textContent=error.message}
+}
+let linkAnchor;
+function showLinkEditor(standalone=false){
+  if(!standalone&&!chosen){
+    $("message").textContent="Chọn một công trình trên bản đồ hoặc trong danh sách.";
+    return;
+  }
+  $("message").textContent="";
+  linkAnchor=standalone?null:chosen;
+  $("link-form").reset();
+  $("link-options").hidden=standalone;
+  $("link-heading").textContent=standalone?"Thêm công trình":"Thay đổi và cập nhật liên kết";
+  $("link-submit").textContent=standalone?"Lưu công trình":"Lưu liên kết";
+  $("link-title").required=standalone;
+  $("link-anchor-title").textContent=linkAnchor?.title??"";
+  const doiBox=$("link-anchor-doi");
+  doiBox.textContent="DOI · ";
+  if(linkAnchor?.doi){
+    const anchor=document.createElement("a");
+    anchor.href=doiUrl(chosen.doi);
+    anchor.textContent=chosen.doi;
+    anchor.target="_blank";
+    anchor.rel="noopener";
+    doiBox.append(anchor);
+  }else{
+    doiBox.append("Chưa có DOI trong danh mục");
+  }
+  fillOptions("link-topic",topicNames(),"Chọn chủ đề");
+  $("link-topic").add(new Option("Tạo chủ đề mới…","\u0001"));
+  $("link-error").textContent="";
+  if(standalone){
+    $("link-title-label").textContent="Nhan đề công trình";
+    $("link-doi-label").textContent="DOI hoặc liên kết DOI";
+  }else{
+    updateLinkDirection();
+  }
+  $("link-editor").showModal();
+}
+function updateLinkDirection(){
+  const incoming=$("link-direction").value==="in";
+  const label=incoming?"công trình trước đó":"công trình kế tiếp";
+  $("link-title-label").textContent="Nhan đề "+label;
+  $("link-doi-label").textContent="DOI hoặc liên kết DOI của "+label;
+  const options=[new Option("Tạo liên kết mới","")];
+  savedLinks.links.forEach((link,index)=>{
+    const target=linkTarget(link);
+    if(incoming?target!==linkAnchor.concept:link.parent!==linkAnchor.concept)return;
+    const other=records.find(p=>p.concept===(incoming?link.parent:target));
+    if(other)options.push(new Option(other.title,String(index)));
+  });
+  $("link-existing").replaceChildren(...options);
+  $("link-existing").value="";
+  $("link-existing").onchange();
+}
+$("link-direction").onchange=updateLinkDirection;
+function syncNewTopic(){
+  const creating=$("link-topic").value==="\u0001";
+  $("new-topic-label").hidden=!creating;
+  $("link-new-topic").required=creating;
+}
+$("link-topic").onchange=syncNewTopic;
+$("link-existing").onchange=()=>{
+  const index=$("link-existing").value;
+  const link=index===""?null:savedLinks.links[Number(index)];
+  const incoming=$("link-direction").value==="in";
+  const other=link && records.find(p=>p.concept===(incoming?link.parent:linkTarget(link)));
+  $("link-doi").value=other?.doi??"";
+  $("link-path").value=other?.localPath??"";
+  $("link-file").value="";
+  $("link-title").value=other?.title??"";
+  $("link-topic").value=other?.topics[0]??"";
+  syncNewTopic();
+};
+$("link-cancel").onclick=()=>$("link-editor").close();
+$("link-form").onsubmit=async e=>{
+  e.preventDefault();
+  $("link-submit").disabled=true;
+  $("link-error").textContent="";
+  try{
+    const input=$("link-doi").value.trim();
+    const doi=input?normalizeDoi(input):"";
+    const localPath=$("link-path").value.trim().replace(/\\(.)/g,"$1").normalize("NFC");
+    const file=$("link-file").files?.[0];
+    const editIndex=$("link-existing").value;
+    const editedLink=linkAnchor&&editIndex!==""?savedLinks.links[Number(editIndex)]:null;
+    const editedConcept=editedLink&&($("link-direction").value==="in"?editedLink.parent:linkTarget(editedLink));
+    const edited=records.find(p=>p.concept===editedConcept);
+    const existing=doi?records.find(p=>p.concept===recordAliases.get(identifierKey(doi))):
+      localPath?records.find(p=>p.localPath===localPath):!file?edited:null;
+    if(!doi&&!localPath&&!file&&!existing?.fileKey)throw Error("Nhập DOI, đường dẫn trên máy hoặc chọn tệp PDF.");
+    const otherConcept=existing?.concept??(doi?"doi:"+doi.toLowerCase():"local:"+crypto.randomUUID());
+    if(otherConcept===linkAnchor?.concept)throw Error("Hãy chọn một công trình khác để tạo liên kết.");
+    const incoming=$("link-direction").value==="in";
+    const parent=incoming?otherConcept:linkAnchor?.concept;
+    const target=incoming?linkAnchor?.concept:otherConcept;
+    const selection=$("link-topic").value;
+    const entered=selection==="\u0001"?$("link-new-topic").value.trim():selection;
+    if(!entered)throw Error("Hãy chọn hoặc đặt tên chủ đề.");
+    const topic=topicNames().find(name=>name.toLowerCase()===entered.toLowerCase())??entered;
+    const previous=$("link-existing").value;
+    const title=$("link-title").value.trim()||existing?.title||file?.name||localPath.split("/").pop()||doi;
+    const work={concept:otherConcept,doi,title,topic,localPath:localPath||existing?.localPath,
+      fileKey:existing?.fileKey,fileName:existing?.fileName};
+    if(file){
+      if(await file.slice(0,5).text()!=="%PDF-")throw Error("Tệp được chọn cần là PDF hợp lệ.");
+      work.fileKey=crypto.randomUUID();
+      work.fileName=file.name;
+      await localDocument("put",work.fileKey,file);
+    }
+    const works=savedLinks.works.filter(p=>p.concept!==otherConcept);
+    const links=linkAnchor?savedLinks.links.filter((link,index)=>String(index)!==previous&&
+      (link.parent!==parent||linkTarget(link)!==target)):savedLinks.links;
+    works.push(work);
+    if(linkAnchor)links.push({parent,target});
+    try{
+      localStorage.setItem(linkStorageKey,JSON.stringify({works,links}));
+    }catch{
+      throw Error("Trình duyệt chưa cho phép lưu thay đổi. Hãy mở tệp bằng trình duyệt cho phép lưu dữ liệu.");
+    }
+    Object.assign(savedLinks,{works,links});
+    const selectionConcept=linkAnchor?.concept??otherConcept;
+    setRecords(snapshot.records,snapshot.date,selectionConcept);
+    if(!chosen||(linkAnchor&&!edges.some(edge=>edge.a.concept===parent&&edge.b.concept===target&&edge.kind==="official"))){
+      $("find").value="";
+      $("topic").value="";
+      $("platform").value="";
+      $("scope").value="all";
+      $("mode").value="both";
+      chosen=records.find(p=>p.concept===selectionConcept)??null;
+      filter();
+    }
+    $("link-editor").close();
+    $("message").textContent=(linkAnchor?"Đã lưu liên kết":"Đã lưu công trình")+" · "+topic;
+  }catch(error){
+    $("link-error").textContent=error.message;
+  }finally{
+    $("link-submit").disabled=false;
+  }
+};
+function exportCsv(){
+  const cell=value=>{
+    const s=String(value??"");
+    return '"'+(/^\s*[=+@-]|^[\t\r\n]/.test(s)?"'":"")+s.replaceAll('"','""')+'"';
+  };
+  const rows=[["ID","DOI","Nhan đề","Ngày công bố","Loại","Tác giả","Chủ đề","Từ khóa","Nguồn","URL","Các liên kết đang hiện"]];
+  for(const p of shown){
+    const links=edges.filter(e=>e.a===p||e.b===p).map(e=>{
+      const other=e.a===p?e.b:e.a;
+      return other.id+" "+(e.kind==="official"?[...e.relations].join(" / "):"cosine "+e.score.toFixed(3));
+    });
+    rows.push([p.id,p.doi,p.title,p.date,kind(p),p.authors.join("; "),p.topics.join("; "),p.tags.join("; "),sourcesFor(p).map(source=>source.name).join("; "),sourcesFor(p).map(source=>source.url).join("; "),links.join("; ")]);
+  }
+  const url=URL.createObjectURL(new Blob(["\ufeff",rows.map(r=>r.map(cell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}));
+  const a=document.createElement("a");a.href=url;a.download="mycomputer-cong-trinh.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+canvas.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0)return;
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch,panX,panY,pan:panMode||e.shiftKey,moved:false};
+  canvas.setPointerCapture(e.pointerId);
+};
+canvas.onpointermove=e=>{
+  if(drag?.id!==e.pointerId)return;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  drag.moved ||= Math.hypot(dx,dy)>4;
+  if(!drag.moved)return;
+  if(drag.pan){
+    panX=drag.panX+dx;
+    panY=drag.panY+dy;
+  }else{
+    yaw=drag.yaw+dx*.01;
+    pitch=drag.pitch+dy*.01;
+  }
+  draw();
+};
+canvas.onpointerup=e=>{
+  if(drag?.id!==e.pointerId)return;
+  if(!drag.moved){
+    const rect=canvas.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
+    selectPaper(points.findLast(p=>Math.hypot(p.x-x,p.y-y)<drawnNodeRadius(p)+4)?.p??null);
+  }
+  drag=null;
+};
+canvas.onpointercancel=canvas.onlostpointercapture=()=>drag=null;
+canvas.addEventListener("wheel",e=>{e.preventDefault();zoom=Math.max(.25,Math.min(5,zoom*Math.exp(-e.deltaY*.001)));draw()},{passive:false});
+$("topic").onchange=filter;$("platform").onchange=filter;
+$("find").oninput=filter;$("scope").onchange=filter;$("mode").onchange=filter;
+$("edit-links").onclick=()=>showLinkEditor();
+$("add-work").onclick=()=>showLinkEditor(true);$("export").onclick=exportCsv;
+$("pan").onclick=()=>{
+  panMode=!panMode;
+  $("pan").setAttribute("aria-pressed",String(panMode));
+};
+$("reset").onclick=()=>{drag=null;yaw=.28;pitch=.16;zoom=1;panX=0;panY=0;draw()};
+$("shuffle-labels").onclick=()=>{
+  updateLabelSample();
+  chosen=null;
+  details();
+  $("reset").onclick();
+};
+
+const splitter=$("splitter"), paneLayout=splitter.parentElement;
+const stacked=matchMedia("(max-width:760px)");
+let splitDrag;
+function resizePane(size){
+  const vertical=stacked.matches;
+  const width=paneLayout.clientWidth;
+  const min=vertical?240:Math.min(250,width*.32);
+  const max=vertical?Math.max(min,innerHeight*.9):width-320-splitter.offsetWidth;
+  const next=Math.round(Math.max(min,Math.min(max,size)));
+  paneLayout.style.setProperty(vertical?"--map-height":"--detail-width",vertical?next+"px":(next/width*100)+"%");
+  splitter.setAttribute("aria-valuemin",String(Math.round(min)));
+  splitter.setAttribute("aria-valuemax",String(Math.round(max)));
+  splitter.setAttribute("aria-valuenow",String(next));
+  splitter.setAttribute("aria-valuetext",next+" px");
+}
+function paneSize(){return stacked.matches?canvas.clientHeight:$("selected-paper").offsetWidth}
+function updateSplitter(){
+  splitter.setAttribute("aria-orientation",stacked.matches?"horizontal":"vertical");
+  resizePane(paneSize());
+}
+splitter.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0)return;
+  splitter.focus({preventScroll:true});
+  splitDrag={id:e.pointerId,position:stacked.matches?e.clientY:e.clientX,size:paneSize()};
+  splitter.setPointerCapture(e.pointerId);
+};
+splitter.onpointermove=e=>{
+  if(splitDrag?.id!==e.pointerId)return;
+  const delta=(stacked.matches?e.clientY:e.clientX)-splitDrag.position;
+  resizePane(splitDrag.size+(stacked.matches?delta:-delta));
+};
+splitter.onpointerup=splitter.onpointercancel=splitter.onlostpointercapture=()=>splitDrag=null;
+splitter.onkeydown=e=>{
+  const negative=stacked.matches?"ArrowUp":"ArrowRight";
+  const positive=stacked.matches?"ArrowDown":"ArrowLeft";
+  if(e.key!==negative&&e.key!==positive)return;
+  e.preventDefault();
+  resizePane(paneSize()+(e.key===positive?24:-24));
+};
+stacked.addEventListener("change",updateSplitter);
+window.addEventListener("resize",updateSplitter);
+updateSplitter();
+new ResizeObserver(draw).observe(canvas);
+setRecords(snapshot.records,snapshot.date);
+</script>
+</body></html>
