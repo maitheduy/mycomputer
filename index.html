@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="vi">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MyComputer · Bản đồ công trình 3D</title>
+<title>MyComputer v1.1.0 · Mạng lưới công trình</title>
 <link rel="icon" type="image/webp" href="icon.webp">
 <style>
 :root{color-scheme:dark;--bg:#09111c;--panel:#111e2d;--border:#2a3b4d;--text:#e9f0f7;--muted:#a9bbcf;--mint:#75edcf;--gold:#ffcc8f}
@@ -45,7 +45,7 @@
 </style>
 </head>
 <body><main>
-<header><h1>MyComputer · Bản đồ công trình 3D</h1><p>Danh mục công trình tháng 12/2026</p></header>
+<header><h1>MyComputer · Bản đồ công trình 3D</h1><p>Danh mục tháng 12/2026 · v1.1.0 Mạng lưới công trình</p></header>
 <div class="toolbar">
 <input id="find" type="search" aria-label="Tìm trong bản đồ" placeholder="Tìm nhan đề, từ khóa hoặc DOI…">
 <select id="scope" aria-label="Phạm vi tư liệu"><option value="papers">Bài báo, preprint và báo cáo</option><option value="publication">Mọi ấn phẩm</option><option value="all" selected>Mọi bản ghi</option></select>
@@ -62,7 +62,7 @@
 <section class="stage" aria-label="Bản đồ công trình">
 <canvas id="graph" aria-label="Đồ thị 3D tương tác. Có thể chọn công trình bằng danh sách ở cuối trang."></canvas>
 <div class="hint">Kéo để xoay · Bật Di chuyển bản đồ hoặc giữ Shift rồi kéo để dời cả cụm · Cuộn để thu phóng</div>
-<div class="legend"><span><strong>━━</strong> Quan hệ khai báo</span><span><em>┄┄</em> Gần chủ đề</span></div>
+<div class="legend"><span><strong>━━</strong> Liên kết có hướng (→ hoặc ↔)</span><span><em>┄┄</em> Gần chủ đề</span></div>
 </section>
 <div id="splitter" role="separator" tabindex="0" aria-label="Điều chỉnh kích thước bản đồ và khung chi tiết" aria-controls="graph selected-paper" aria-orientation="vertical" aria-valuemin="25" aria-valuemax="70" aria-valuenow="28"></div>
 <aside id="selected-paper"><h2>Công trình đang chọn</h2><div id="details"></div></aside>
@@ -83,8 +83,10 @@
 <label>Chiều mũi tên<select id="link-direction">
 <option value="out">Công trình đang chọn → Công trình kế tiếp</option>
 <option value="in">Công trình trước đó → Công trình đang chọn</option>
+<option value="both">Công trình đang chọn ↔ Công trình khác</option>
 </select></label>
-<label>Liên kết cần chỉnh<select id="link-existing"></select></label></div>
+<label>Liên kết cần chỉnh<select id="link-existing"></select></label>
+<label>Chọn công trình đã có<select id="link-peer"></select></label></div>
 <label><span id="link-title-label">Nhan đề công trình kế tiếp</span><input id="link-title" maxlength="400" placeholder="Có thể dùng nhan đề có sẵn trong danh mục"></label>
 <label><span id="link-doi-label">DOI hoặc liên kết DOI của công trình kế tiếp</span><input id="link-doi" placeholder="10.5281/zenodo.… hoặc https://doi.org/…" maxlength="500"></label>
 <label>Đường dẫn tệp trên máy <input id="link-path" maxlength="2000" placeholder="/Users/…/Cong-trinh.pdf"></label>
@@ -263,9 +265,9 @@ function buildNetwork(items,aliases) {
     manualPairs.add(pair(a,b));
     const original=linked.get(pair(a,b));
     const relations=new Set(original?.a===a?[...original.relations]:[]);
-    relations.add(`${a.title} → ${b.title} · liên kết tự tạo`);
+    relations.add(`${a.title} ${link.bidirectional?"↔":"→"} ${b.title} · liên kết tự tạo`);
     if(original?.a===a)linked.delete(pair(a,b));
-    manual.push({a,b,kind:"official",relations});
+    manual.push({a,b,kind:"official",relations,bidirectional:link.bidirectional===true});
   }
   const vectors = items.map(vector), df = new Map();
   for (const v of vectors) for (const word of v.keys()) df.set(word,(df.get(word) ?? 0)+1);
@@ -437,6 +439,13 @@ function drawnNodeRadius(point){
   if(highlightedNode(point.p))return Math.max(7,point.r*1.2);
   return point.r;
 }
+function drawArrowhead(x,y,ux,uy,size){
+  ctx.beginPath();
+  ctx.moveTo(x-ux*size+uy*size*.55,y-uy*size-ux*size*.55);
+  ctx.lineTo(x,y);
+  ctx.lineTo(x-ux*size-uy*size*.55,y-uy*size+ux*size*.55);
+  ctx.stroke();
+}
 function draw() {
   const w=canvas.clientWidth,h=canvas.clientHeight,dpr=devicePixelRatio||1;
   if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
@@ -461,15 +470,15 @@ function draw() {
     const dx=b.x-a.x, dy=b.y-a.y, distance=Math.hypot(dx,dy);
     if(distance<=a.r+b.r+5) continue;
     const ux=dx/distance, uy=dy/distance;
-    const tipX=b.x-ux*(b.r+2), tipY=b.y-uy*(b.r+2);
-    ctx.beginPath();ctx.moveTo(a.x+ux*a.r,a.y+uy*a.r);ctx.lineTo(tipX,tipY);ctx.stroke();
+    const start=drawnNodeRadius(a)+2, end=drawnNodeRadius(b)+2;
+    if(distance<=start+end+5)continue;
+    const startX=a.x+ux*start, startY=a.y+uy*start;
+    const tipX=b.x-ux*end, tipY=b.y-uy*end;
+    ctx.beginPath();ctx.moveTo(startX,startY);ctx.lineTo(tipX,tipY);ctx.stroke();
     if(e.kind==="official"){
       const size=selected?8:6;
-      ctx.beginPath();
-      ctx.moveTo(tipX-ux*size+uy*size*.55,tipY-uy*size-ux*size*.55);
-      ctx.lineTo(tipX,tipY);
-      ctx.lineTo(tipX-ux*size-uy*size*.55,tipY-uy*size+ux*size*.55);
-      ctx.stroke();
+      drawArrowhead(tipX,tipY,ux,uy,size);
+      if(e.bidirectional)drawArrowhead(startX,startY,-ux,-uy,size);
     }
   }
   ctx.setLineDash([]);ctx.lineWidth=1.5;
@@ -665,25 +674,33 @@ function showLinkEditor(standalone=false){
     $("link-title-label").textContent="Nhan đề công trình";
     $("link-doi-label").textContent="DOI hoặc liên kết DOI";
   }else{
+    fillLinkChoices();
     updateLinkDirection();
   }
   $("link-editor").showModal();
 }
 function updateLinkDirection(){
-  const incoming=$("link-direction").value==="in";
-  const label=incoming?"công trình trước đó":"công trình kế tiếp";
+  const direction=$("link-direction").value;
+  const label=direction==="in"?"công trình trước đó":direction==="both"?"công trình được nối":"công trình kế tiếp";
   $("link-title-label").textContent="Nhan đề "+label;
   $("link-doi-label").textContent="DOI hoặc liên kết DOI của "+label;
+}
+function fillLinkChoices(){
+  const anchor=linkAnchor.concept;
   const options=[new Option("Tạo liên kết mới","")];
   savedLinks.links.forEach((link,index)=>{
     const target=linkTarget(link);
-    if(incoming?target!==linkAnchor.concept:link.parent!==linkAnchor.concept)return;
-    const other=records.find(p=>p.concept===(incoming?link.parent:target));
-    if(other)options.push(new Option(other.title,String(index)));
+    if(link.parent!==anchor&&target!==anchor)return;
+    const outgoing=link.parent===anchor;
+    const other=records.find(p=>p.concept===(outgoing?target:link.parent));
+    const arrow=link.bidirectional?"↔":outgoing?"→":"←";
+    if(other)options.push(new Option(arrow+" "+other.title,String(index)));
   });
   $("link-existing").replaceChildren(...options);
   $("link-existing").value="";
-  $("link-existing").onchange();
+  const peers=records.filter(p=>p.concept!==anchor);
+  $("link-peer").replaceChildren(new Option("Nhập công trình mới",""),...peers.map(p=>new Option(p.title,p.concept)));
+  $("link-peer").value="";
 }
 $("link-direction").onchange=updateLinkDirection;
 function syncNewTopic(){
@@ -695,8 +712,14 @@ $("link-topic").onchange=syncNewTopic;
 $("link-existing").onchange=()=>{
   const index=$("link-existing").value;
   const link=index===""?null:savedLinks.links[Number(index)];
-  const incoming=$("link-direction").value==="in";
-  const other=link && records.find(p=>p.concept===(incoming?link.parent:linkTarget(link)));
+  const outgoing=link?.parent===linkAnchor.concept;
+  $("link-direction").value=link?.bidirectional?"both":link&&!outgoing?"in":"out";
+  $("link-peer").value=link?(outgoing?linkTarget(link):link.parent):"";
+  updateLinkDirection();
+  $("link-peer").onchange();
+};
+$("link-peer").onchange=()=>{
+  const other=records.find(p=>p.concept===$("link-peer").value);
   $("link-doi").value=other?.doi??"";
   $("link-path").value=other?.localPath??"";
   $("link-file").value="";
@@ -714,16 +737,15 @@ $("link-form").onsubmit=async e=>{
     const doi=input?normalizeDoi(input):"";
     const localPath=$("link-path").value.trim().replace(/\\(.)/g,"$1").normalize("NFC");
     const file=$("link-file").files?.[0];
-    const editIndex=$("link-existing").value;
-    const editedLink=linkAnchor&&editIndex!==""?savedLinks.links[Number(editIndex)]:null;
-    const editedConcept=editedLink&&($("link-direction").value==="in"?editedLink.parent:linkTarget(editedLink));
-    const edited=records.find(p=>p.concept===editedConcept);
-    const existing=doi?records.find(p=>p.concept===recordAliases.get(identifierKey(doi))):
-      localPath?records.find(p=>p.localPath===localPath):!file?edited:null;
+    const peer=linkAnchor&&records.find(p=>p.concept===$("link-peer").value);
+    const samePeer=peer&&doi===(peer.doi??"")&&localPath===(peer.localPath??"");
+    const existing=samePeer?peer:doi?records.find(p=>p.concept===recordAliases.get(identifierKey(doi))):
+      localPath?records.find(p=>p.localPath===localPath):null;
     if(!doi&&!localPath&&!file&&!existing?.fileKey)throw Error("Nhập DOI, đường dẫn trên máy hoặc chọn tệp PDF.");
     const otherConcept=existing?.concept??(doi?"doi:"+doi.toLowerCase():"local:"+crypto.randomUUID());
     if(otherConcept===linkAnchor?.concept)throw Error("Hãy chọn một công trình khác để tạo liên kết.");
     const incoming=$("link-direction").value==="in";
+    const bidirectional=$("link-direction").value==="both";
     const parent=incoming?otherConcept:linkAnchor?.concept;
     const target=incoming?linkAnchor?.concept:otherConcept;
     const selection=$("link-topic").value;
@@ -741,10 +763,13 @@ $("link-form").onsubmit=async e=>{
       await localDocument("put",work.fileKey,file);
     }
     const works=savedLinks.works.filter(p=>p.concept!==otherConcept);
-    const links=linkAnchor?savedLinks.links.filter((link,index)=>String(index)!==previous&&
-      (link.parent!==parent||linkTarget(link)!==target)):savedLinks.links;
+    const links=linkAnchor?savedLinks.links.filter((link,index)=>{
+      const end=linkTarget(link);
+      const samePair=(link.parent===parent&&end===target)||(link.parent===target&&end===parent);
+      return String(index)!==previous&&!samePair;
+    }):savedLinks.links;
     works.push(work);
-    if(linkAnchor)links.push({parent,target});
+    if(linkAnchor)links.push({parent,target,bidirectional});
     try{
       localStorage.setItem(linkStorageKey,JSON.stringify({works,links}));
     }catch{
