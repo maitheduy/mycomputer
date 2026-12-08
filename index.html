@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="vi">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MyComputer v1.2.2 · Mở PDF tại chỗ</title>
+<title>MyComputer v1.2.3 · Mở PDF tại chỗ</title>
 <link rel="icon" type="image/webp" href="icon.webp">
 <style>
 :root{color-scheme:dark;--bg:#09111c;--panel:#111e2d;--border:#2a3b4d;--text:#e9f0f7;--muted:#a9bbcf;--mint:#75edcf;--gold:#ffcc8f}
@@ -49,7 +49,7 @@
 </style>
 </head>
 <body><main>
-<header><h1>MyComputer · Bản đồ công trình 3D</h1><p>Danh mục tháng 12/2026 · v1.2.2 Mở PDF tại chỗ</p></header>
+<header><h1>MyComputer · Bản đồ công trình 3D</h1><p>Danh mục tháng 12/2026 · v1.2.3 Mở PDF tại chỗ</p></header>
 <div class="toolbar">
 <input id="find" type="search" aria-label="Tìm trong bản đồ" placeholder="Tìm nhan đề, từ khóa hoặc DOI…">
 <select id="scope" aria-label="Phạm vi tư liệu"><option value="papers">Bài báo, preprint và báo cáo</option><option value="publication">Mọi ấn phẩm</option><option value="all" selected>Mọi bản ghi</option></select>
@@ -630,6 +630,13 @@ function details(){
       open.textContent="Mở PDF đã lưu · "+paper.fileName;
       open.onclick=()=>openLocalDocument(paper);
       links.append(open);
+    }else{
+      const paper=chosen;
+      const attach=document.createElement("button");
+      attach.type="button";
+      attach.textContent="Gắn PDF từ máy";
+      attach.onclick=()=>chooseOriginalPdf(paper,true);
+      links.append(attach);
     }
     box.append(title,meta,tags,links,summary,summaryDivider(summary,neighbors),heading,neighbors);
   } else {
@@ -677,17 +684,34 @@ $("pdf-viewer").addEventListener("close",()=>{
   if(previewUrl)URL.revokeObjectURL(previewUrl);
   previewUrl=null;
 });
-function chooseOriginalPdf(paper){
+async function attachPdf(paper,file){
+  if(await file.slice(0,5).text()!=="%PDF-")throw Error("Hãy chọn một tệp PDF hợp lệ.");
+  const fileKey=crypto.randomUUID();
+  await localDocument("put",fileKey,file);
+  const linked={fileKey,fileName:file.name};
+  const works=savedLinks.works.map(work=>work.concept===paper.concept?{...work,...linked}:work);
+  if(!works.some(work=>work.fileKey===fileKey))throw Error("Không tìm thấy công trình để gắn PDF.");
+  localStorage.setItem(linkStorageKey,JSON.stringify({works,links:savedLinks.links}));
+  savedLinks.works=works;
+  const current=records.find(item=>item.concept===paper.concept);
+  if(current)Object.assign(current,linked);
+  details();
+  $("message").textContent="Đã gắn PDF · "+file.name;
+}
+function chooseOriginalPdf(paper,attach=false){
   const picker=$("original-pdf");
   picker.value="";
   picker.onchange=async()=>{
     const file=picker.files?.[0];
     if(!file)return;
-    try{await previewPdf(file,paper.title)}
+    try{
+      if(attach)await attachPdf(paper,file);
+      else await previewPdf(file,paper.title);
+    }
     catch(error){$("message").textContent=error.message}
     finally{picker.value=""}
   };
-  $("message").textContent="Chọn tệp gốc tại "+paper.localPath;
+  $("message").textContent=paper.localPath?"Chọn tệp gốc tại "+paper.localPath:"Chọn tệp PDF cho "+paper.title;
   picker.click();
 }
 async function openLocalDocument(paper){
