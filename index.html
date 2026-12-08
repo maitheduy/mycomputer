@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="vi">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MyComputer v1.2.5 · Mở PDF tại chỗ</title>
+<title>MyComputer v1.2.6 · Mở PDF tại chỗ</title>
 <link rel="icon" type="image/webp" href="icon.webp">
 <style>
 :root{color-scheme:dark;--bg:#09111c;--panel:#111e2d;--border:#2a3b4d;--text:#e9f0f7;--muted:#a9bbcf;--mint:#75edcf;--gold:#ffcc8f}
@@ -49,7 +49,7 @@
 </style>
 </head>
 <body><main>
-<header><h1>MyComputer · Bản đồ công trình 3D</h1><p>Danh mục tháng 12/2026 · v1.2.5 Mở PDF tại chỗ</p></header>
+<header><h1>MyComputer · Bản đồ công trình 3D</h1><p>Danh mục tháng 12/2026 · v1.2.6 Mở PDF tại chỗ</p></header>
 <div class="toolbar">
 <input id="find" type="search" aria-label="Tìm trong bản đồ" placeholder="Tìm nhan đề, từ khóa hoặc DOI…">
 <select id="scope" aria-label="Phạm vi tư liệu"><option value="papers">Bài báo, preprint và báo cáo</option><option value="publication">Mọi ấn phẩm</option><option value="all" selected>Mọi bản ghi</option></select>
@@ -623,22 +623,23 @@ function details(){
       }
       links.append(path);
     }
-    const zenodoId=chosen.doi?.match(/^10\.5281\/zenodo\.(\d+)$/i)?.[1];
-    if(chosen.fileKey||zenodoId){
-      const paper=chosen;
-      const open=document.createElement("button");
-      open.type="button";
-      open.textContent=paper.fileKey?"Mở PDF đã lưu · "+paper.fileName:"Mở PDF trong app";
-      open.onclick=()=>paper.fileKey?openLocalDocument(paper):openZenodoPdf(paper,zenodoId,open);
-      links.append(open);
-    }
-    if(!chosen.fileKey){
-      const paper=chosen;
-      const attach=document.createElement("button");
-      attach.type="button";
-      attach.textContent="Gắn PDF từ máy";
-      attach.onclick=()=>chooseOriginalPdf(paper,true);
-      links.append(attach);
+    const paper=chosen;
+    const zenodoId=paper.doi?.match(/^10\.5281\/zenodo\.(\d+)$/i)?.[1];
+    const open=document.createElement("button");
+    open.type="button";
+    open.textContent="Mở PDF trong app";
+    open.disabled=!paper.fileKey&&!zenodoId;
+    open.onclick=()=>paper.fileKey?openLocalDocument(paper):openZenodoPdf(paper,zenodoId,open);
+    const attach=document.createElement("button");
+    attach.type="button";
+    attach.textContent="Gắn PDF từ máy";
+    attach.title=paper.fileKey?"Thay PDF đã lưu":"Chọn tệp PDF trên máy";
+    attach.onclick=()=>chooseOriginalPdf(paper,true);
+    links.append(open,attach);
+    if(open.disabled){
+      const hint=document.createElement("p");
+      hint.textContent="Gắn PDF từ máy để mở trong app.";
+      links.append(hint);
     }
     box.append(title,meta,tags,links,summary,summaryDivider(summary,neighbors),heading,neighbors);
   } else {
