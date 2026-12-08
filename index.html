@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="vi">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MyComputer v1.2.1 · Mở PDF tại chỗ</title>
+<title>MyComputer v1.2.2 · Mở PDF tại chỗ</title>
 <link rel="icon" type="image/webp" href="icon.webp">
 <style>
 :root{color-scheme:dark;--bg:#09111c;--panel:#111e2d;--border:#2a3b4d;--text:#e9f0f7;--muted:#a9bbcf;--mint:#75edcf;--gold:#ffcc8f}
@@ -49,7 +49,7 @@
 </style>
 </head>
 <body><main>
-<header><h1>MyComputer · Bản đồ công trình 3D</h1><p>Danh mục tháng 12/2026 · v1.2.1 Mở PDF tại chỗ</p></header>
+<header><h1>MyComputer · Bản đồ công trình 3D</h1><p>Danh mục tháng 12/2026 · v1.2.2 Mở PDF tại chỗ</p></header>
 <div class="toolbar">
 <input id="find" type="search" aria-label="Tìm trong bản đồ" placeholder="Tìm nhan đề, từ khóa hoặc DOI…">
 <select id="scope" aria-label="Phạm vi tư liệu"><option value="papers">Bài báo, preprint và báo cáo</option><option value="publication">Mọi ấn phẩm</option><option value="all" selected>Mọi bản ghi</option></select>
@@ -92,7 +92,7 @@
 <label>Liên kết cần chỉnh<select id="link-existing"></select></label>
 <label>Chọn công trình đã có<select id="link-peer"></select></label></div>
 <label><span id="link-title-label">Nhan đề công trình kế tiếp</span><input id="link-title" maxlength="400" placeholder="Có thể dùng nhan đề có sẵn trong danh mục"></label>
-<label><span id="link-doi-label">DOI hoặc liên kết DOI của công trình kế tiếp</span><input id="link-doi" placeholder="10.5281/zenodo.… hoặc https://doi.org/…" maxlength="500"></label>
+<label><span id="link-doi-label">DOI hoặc liên kết Zenodo của công trình kế tiếp</span><input id="link-doi" placeholder="10.5281/zenodo.… hoặc https://doi.org/…" maxlength="500"></label>
 <label>Đường dẫn tệp trên máy <input id="link-path" maxlength="2000" placeholder="/Users/…/Cong-trinh.pdf"></label>
 <label>Chọn tệp PDF để mở trong bản đồ <input id="link-file" type="file" accept=".pdf,application/pdf"></label>
 <p>Có thể lưu nhan đề trước. DOI, đường dẫn trên máy và tệp PDF là tùy chọn.</p>
@@ -178,9 +178,14 @@ function loadLinks(){
 }
 function normalizeDoi(value){
   let doi=value.trim().replace(/^doi:\s*/i,"");
+  const markdown=doi.match(/^\[.*\]\((https?:\/\/[^\s]+)\)$/i);
+  if(markdown)doi=markdown[1];
   if(/^https?:\/\//i.test(doi)){
     const url=new URL(doi);
-    if(!["doi.org","dx.doi.org"].includes(url.hostname.toLowerCase())) throw Error("Hãy nhập DOI hoặc đường dẫn doi.org.");
+    const host=url.hostname.toLowerCase();
+    const record=url.pathname.match(/^\/records?\/(\d+)\/?$/);
+    if(["zenodo.org","www.zenodo.org"].includes(host)&&record)return "10.5281/zenodo."+record[1];
+    if(!["doi.org","dx.doi.org"].includes(host))throw Error("Hãy nhập DOI, link doi.org hoặc link bản ghi Zenodo.");
     doi=decodeURIComponent(url.pathname.slice(1));
   }
   if(!/^10\.\d{4,9}\/[^\s]+$/i.test(doi))throw Error("DOI cần có dạng 10.xxxx/…");
@@ -726,7 +731,7 @@ function showLinkEditor(standalone=false){
   $("link-error").textContent="";
   if(standalone){
     $("link-title-label").textContent="Nhan đề công trình";
-    $("link-doi-label").textContent="DOI hoặc liên kết DOI";
+    $("link-doi-label").textContent="DOI hoặc liên kết Zenodo";
   }else{
     fillLinkChoices();
     updateLinkDirection();
@@ -738,7 +743,7 @@ function updateLinkDirection(){
   const direction=$("link-direction").value;
   const label=direction==="in"?"công trình trước đó":direction==="both"?"công trình được nối":"công trình kế tiếp";
   $("link-title-label").textContent="Nhan đề "+label;
-  $("link-doi-label").textContent="DOI hoặc liên kết DOI của "+label;
+  $("link-doi-label").textContent="DOI hoặc liên kết Zenodo của "+label;
 }
 function fillLinkChoices(){
   const anchor=linkAnchor.concept;
