@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="vi">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MyComputer v1.2.6 · Mở PDF tại chỗ</title>
+<title>MyComputer v1.2.7 · Mở PDF tại chỗ</title>
 <link rel="icon" type="image/webp" href="icon.webp">
 <style>
 :root{color-scheme:dark;--bg:#09111c;--panel:#111e2d;--border:#2a3b4d;--text:#e9f0f7;--muted:#a9bbcf;--mint:#75edcf;--gold:#ffcc8f}
@@ -49,7 +49,7 @@
 </style>
 </head>
 <body><main>
-<header><h1>MyComputer · Bản đồ công trình 3D</h1><p>Danh mục tháng 12/2026 · v1.2.6 Mở PDF tại chỗ</p></header>
+<header><h1>MyComputer · Bản đồ công trình 3D</h1><p>Danh mục tháng 12/2026 · v1.2.7 Mở PDF tại chỗ</p></header>
 <div class="toolbar">
 <input id="find" type="search" aria-label="Tìm trong bản đồ" placeholder="Tìm nhan đề, từ khóa hoặc DOI…">
 <select id="scope" aria-label="Phạm vi tư liệu"><option value="papers">Bài báo, preprint và báo cáo</option><option value="publication">Mọi ấn phẩm</option><option value="all" selected>Mọi bản ghi</option></select>
@@ -861,12 +861,12 @@ $("link-form").onsubmit=async e=>{
     const file=$("link-file").files?.[0];
     const peer=linkAnchor&&records.find(p=>p.concept===$("link-peer").value);
     const samePeer=peer&&doi===(peer.doi??"")&&localPath===(peer.localPath??"");
-    const existing=samePeer?peer:doi?records.find(p=>p.concept===recordAliases.get(identifierKey(doi))):
-      localPath?records.find(p=>p.localPath===localPath):null;
+    // Only an explicit selection in the link editor can reuse an existing work.
+    const existing=samePeer?peer:null;
     const enteredTitle=$("link-title").value.trim();
     if(!enteredTitle&&!doi&&!localPath&&!file&&!existing)throw Error("Nhập nhan đề hoặc chọn một công trình.");
     if(!linkAnchor&&!enteredTitle)throw Error("Hãy nhập nhan đề công trình.");
-    const otherConcept=existing?.concept??(doi?"doi:"+doi.toLowerCase():"local:"+crypto.randomUUID());
+    const otherConcept=existing?.concept??"local:"+crypto.randomUUID();
     if(otherConcept===linkAnchor?.concept)throw Error("Hãy chọn một công trình khác để tạo liên kết.");
     const incoming=$("link-direction").value==="in";
     const bidirectional=$("link-direction").value==="both";
