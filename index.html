@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="vi">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MyComputer v1.2.0 · Mở PDF tại chỗ</title>
+<title>MyComputer v1.2.1 · Mở PDF tại chỗ</title>
 <link rel="icon" type="image/webp" href="icon.webp">
 <style>
 :root{color-scheme:dark;--bg:#09111c;--panel:#111e2d;--border:#2a3b4d;--text:#e9f0f7;--muted:#a9bbcf;--mint:#75edcf;--gold:#ffcc8f}
@@ -49,7 +49,7 @@
 </style>
 </head>
 <body><main>
-<header><h1>MyComputer · Bản đồ công trình 3D</h1><p>Danh mục tháng 12/2026 · v1.2.0 Mở PDF tại chỗ</p></header>
+<header><h1>MyComputer · Bản đồ công trình 3D</h1><p>Danh mục tháng 12/2026 · v1.2.1 Mở PDF tại chỗ</p></header>
 <div class="toolbar">
 <input id="find" type="search" aria-label="Tìm trong bản đồ" placeholder="Tìm nhan đề, từ khóa hoặc DOI…">
 <select id="scope" aria-label="Phạm vi tư liệu"><option value="papers">Bài báo, preprint và báo cáo</option><option value="publication">Mọi ấn phẩm</option><option value="all" selected>Mọi bản ghi</option></select>
@@ -95,8 +95,8 @@
 <label><span id="link-doi-label">DOI hoặc liên kết DOI của công trình kế tiếp</span><input id="link-doi" placeholder="10.5281/zenodo.… hoặc https://doi.org/…" maxlength="500"></label>
 <label>Đường dẫn tệp trên máy <input id="link-path" maxlength="2000" placeholder="/Users/…/Cong-trinh.pdf"></label>
 <label>Chọn tệp PDF để mở trong bản đồ <input id="link-file" type="file" accept=".pdf,application/pdf"></label>
-<p>Có thể nhập DOI, đường dẫn trên máy, hoặc chọn tệp PDF. Tệp đã chọn được lưu trong trình duyệt này.</p>
-<label>Chủ đề<select id="link-topic" required></select></label>
+<p>Có thể lưu nhan đề trước. DOI, đường dẫn trên máy và tệp PDF là tùy chọn.</p>
+<label>Chủ đề<select id="link-topic"></select></label>
 <label id="new-topic-label" hidden>Tên chủ đề mới<input id="link-new-topic" maxlength="80"></label>
 <p id="link-error" role="status"></p>
 <div class="toolbar"><button class="primary" type="submit" id="link-submit">Lưu liên kết</button><button type="button" id="link-cancel">Hủy</button></div>
@@ -706,6 +706,7 @@ function showLinkEditor(standalone=false){
   $("link-heading").textContent=standalone?"Thêm công trình":"Thay đổi và cập nhật liên kết";
   $("link-submit").textContent=standalone?"Lưu công trình":"Lưu liên kết";
   $("link-title").required=standalone;
+  $("link-title").placeholder=standalone?"Nhập nhan đề công trình":"Dùng nhan đề đã có hoặc nhập nhan đề mới";
   $("link-anchor-title").textContent=linkAnchor?.title??"";
   const doiBox=$("link-anchor-doi");
   doiBox.textContent="DOI · ";
@@ -719,7 +720,8 @@ function showLinkEditor(standalone=false){
   }else{
     doiBox.append("Chưa có DOI trong danh mục");
   }
-  fillOptions("link-topic",topicNames(),"Chọn chủ đề");
+  fillOptions("link-topic",topicNames(),"Khác (mặc định)");
+  $("link-topic").value="";
   $("link-topic").add(new Option("Tạo chủ đề mới…","\u0001"));
   $("link-error").textContent="";
   if(standalone){
@@ -729,6 +731,7 @@ function showLinkEditor(standalone=false){
     fillLinkChoices();
     updateLinkDirection();
   }
+  syncNewTopic();
   $("link-editor").showModal();
 }
 function updateLinkDirection(){
@@ -793,7 +796,9 @@ $("link-form").onsubmit=async e=>{
     const samePeer=peer&&doi===(peer.doi??"")&&localPath===(peer.localPath??"");
     const existing=samePeer?peer:doi?records.find(p=>p.concept===recordAliases.get(identifierKey(doi))):
       localPath?records.find(p=>p.localPath===localPath):null;
-    if(!doi&&!localPath&&!file&&!existing?.fileKey)throw Error("Nhập DOI, đường dẫn trên máy hoặc chọn tệp PDF.");
+    const enteredTitle=$("link-title").value.trim();
+    if(!enteredTitle&&!doi&&!localPath&&!file&&!existing)throw Error("Nhập nhan đề hoặc chọn một công trình.");
+    if(!linkAnchor&&!enteredTitle)throw Error("Hãy nhập nhan đề công trình.");
     const otherConcept=existing?.concept??(doi?"doi:"+doi.toLowerCase():"local:"+crypto.randomUUID());
     if(otherConcept===linkAnchor?.concept)throw Error("Hãy chọn một công trình khác để tạo liên kết.");
     const incoming=$("link-direction").value==="in";
@@ -801,11 +806,11 @@ $("link-form").onsubmit=async e=>{
     const parent=incoming?otherConcept:linkAnchor?.concept;
     const target=incoming?linkAnchor?.concept:otherConcept;
     const selection=$("link-topic").value;
-    const entered=selection==="\u0001"?$("link-new-topic").value.trim():selection;
+    const entered=selection==="\u0001"?$("link-new-topic").value.trim():(selection||"Khác");
     if(!entered)throw Error("Hãy chọn hoặc đặt tên chủ đề.");
     const topic=topicNames().find(name=>name.toLowerCase()===entered.toLowerCase())??entered;
     const previous=$("link-existing").value;
-    const title=$("link-title").value.trim()||existing?.title||file?.name||localPath.split("/").pop()||doi;
+    const title=enteredTitle||existing?.title||file?.name||localPath.split("/").pop()||doi;
     const work={concept:otherConcept,doi,title,topic,localPath:localPath||existing?.localPath,
       fileKey:existing?.fileKey,fileName:existing?.fileName};
     if(file){
